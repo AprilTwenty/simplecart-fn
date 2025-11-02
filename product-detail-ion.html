@@ -628,114 +628,205 @@
     /* แยก tag script ให้ดูง่ายว่าเพิ่ม fuctionอะไรบ้างครับ */
     </script>
 <script>
-    const addToCartBtn = document.querySelector('.main-footer-btn.active');
-  
-    addToCartBtn.addEventListener('click', async () => {
-      // ถ้ามี modal เดิมค้างอยู่ ให้ปิดและลบก่อน
-      const oldModal = document.querySelector('ion-modal');
-      if (oldModal) {
-        await oldModal.dismiss();
-        oldModal.remove();
-      }
-  
-      // โหลด modal-cart-ion.html
-      const res = await fetch('modal-cart-ion.html');
-      const text = await res.text();
-  
-      // แปลงเป็น DOM เพื่อดึงเฉพาะ ion-modal ออกมา
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(text, 'text/html');
-      const modalContent = doc.querySelector('ion-modal'); // เอาเฉพาะ modal ภายในไฟล์
-  
-      if (!modalContent) {
-        console.error('ไม่พบ <ion-modal> ใน modal-cart-ion.html');
-        return;
-      }
-  
-      // สร้าง modal ใหม่
-      const modal = document.createElement('ion-modal');
-      modal.innerHTML = modalContent.innerHTML; // ใช้เนื้อหาข้างในแทน
-      modal.initialBreakpoint = 0.85;
-      modal.breakpoints = [0, 0.85, 1];
-      document.body.appendChild(modal);
-  
-      // เปิด modal
-      await modal.present();
-  
-      // รีเซตความสูง (กันไม่ให้สั้นรอบสอง)
-      const content = modal.querySelector('.qcart-content');
-      if (content) {
-        content.style.height = '84vh';
-        content.scrollTop = 0;
-      }
-    });
-  </script>
-  <script>
-    // ตั้งให้ปุ่มกดได้
-    // ให้แน่ใจว่าโค้ดนี้รันหลัง modal ถูกเปิด
-    document.addEventListener('ionModalDidPresent', (event) => {
-      const modal = event.target;
-  
-      // ==== 1. เลือกขนาดสินค้า ====
-      const sizeButtons = modal.querySelectorAll('.qcart-selector:nth-child(1) .selector-btn');
-      sizeButtons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (btn.classList.contains('disable')) return; // ข้ามถ้าปุ่มถูกปิด
-          sizeButtons.forEach((b) => b.classList.remove('select'));
-          btn.classList.add('select');
-        });
+  const API_BASE = "https://simplecart-beige.vercel.app/api";
+
+  // === เปิด modal เมื่อกด Add to Cart ที่หน้า product ===
+  const addToCartBtn = document.querySelector('.main-footer-btn.active');
+
+  addToCartBtn.addEventListener('click', async () => {
+    // ถ้ามี modal เดิมค้างอยู่ ให้ปิดและลบก่อน
+    const oldModal = document.querySelector('ion-modal');
+    if (oldModal) {
+      await oldModal.dismiss();
+      oldModal.remove();
+    }
+
+    // โหลด modal-cart-ion.html
+    const res = await fetch('modal-cart-ion.html');
+    const text = await res.text();
+
+    // แปลงเป็น DOM เพื่อดึงเฉพาะ ion-modal ออกมา
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(text, 'text/html');
+    const modalContent = doc.querySelector('ion-modal'); // เอาเฉพาะ modal ภายในไฟล์
+
+    if (!modalContent) {
+      console.error('ไม่พบ <ion-modal> ใน modal-cart-ion.html');
+      return;
+    }
+
+    // สร้าง modal ใหม่
+    const modal = document.createElement('ion-modal');
+    modal.innerHTML = modalContent.innerHTML; // ใช้เนื้อหาข้างในแทน
+    modal.initialBreakpoint = 0.85;
+    modal.breakpoints = [0, 0.85, 1];
+    document.body.appendChild(modal);
+
+    // เปิด modal
+    await modal.present();
+
+    // รีเซตความสูง
+    const content = modal.querySelector('.qcart-content');
+    if (content) {
+      content.style.height = '84vh';
+      content.scrollTop = 0;
+    }
+  });
+
+  // === เมื่อ modal เปิดขึ้น ===
+  document.addEventListener('ionModalDidPresent', (event) => {
+    const modal = event.target;
+    const qtyText = modal.querySelector('.quickcart-text-qty');
+    const addBtn = modal.querySelectorAll('.qcart-btn-qty img[src*="add-icon.svg"]')[0]?.closest('ion-button');
+    const subBtn = modal.querySelectorAll('.qcart-btn-qty img[src*="subtract-icon.svg"]')[0]?.closest('ion-button');
+
+    let qty = parseInt(qtyText.textContent) || 1;
+
+    if (addBtn) addBtn.addEventListener('click', () => { qty++; qtyText.textContent = qty; });
+    if (subBtn) subBtn.addEventListener('click', () => { if (qty > 1) qty--; qtyText.textContent = qty; });
+
+    // === 1. เลือก Size / Flavor ===
+    const sizeButtons = modal.querySelectorAll('.qcart-selector:nth-child(1) .selector-btn');
+    const flavorButtons = modal.querySelectorAll('.qcart-selector:nth-child(2) .selector-btn');
+    let selectedSize = null;
+    let selectedFlavor = null;
+
+    sizeButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('disable')) return;
+        sizeButtons.forEach(b => b.classList.remove('select'));
+        btn.classList.add('select');
+        selectedSize = btn.textContent.trim();
       });
-  
-      // ==== 2. เลือกรสชาติสินค้า ====
-      const flavorButtons = modal.querySelectorAll('.qcart-selector:nth-child(2) .selector-btn');
-      flavorButtons.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          if (btn.classList.contains('disable')) return;
-          flavorButtons.forEach((b) => b.classList.remove('select'));
-          btn.classList.add('select');
-        });
-      });
-  
-      // ==== 3. ปุ่มเพิ่ม / ลด จำนวนสินค้า ====
-      const qtyText = modal.querySelector('.quickcart-text-qty');
-      const addBtn = modal.querySelectorAll('.qcart-btn-qty img[src*="add-icon.svg"]')[0]?.closest('ion-button');
-      const subBtn = modal.querySelectorAll('.qcart-btn-qty img[src*="subtract-icon.svg"]')[0]?.closest('ion-button');
-  
-      let qty = parseInt(qtyText.textContent) || 1;
-  
-      if (addBtn) {
-        addBtn.addEventListener('click', () => {
-          qty++;
-          qtyText.textContent = qty;
-        });
-      }
-  
-      if (subBtn) {
-        subBtn.addEventListener('click', () => {
-          if (qty > 1) qty--;
-          qtyText.textContent = qty;
-        });
-      }
-  
-      // ==== 4. ปุ่ม Add to Cart / Buy Now (ตัวอย่าง event) ====
-      const addToCart = modal.querySelector('.qcart-btn.add');
-      const buyNow = modal.querySelector('.qcart-btn.buy');
-  
-      if (addToCart) {
-        addToCart.addEventListener('click', () => {
-          const size = modal.querySelector('.qcart-selector:nth-child(1) .selector-btn.select')?.textContent.trim() || '-';
-          const flavor = modal.querySelector('.qcart-selector:nth-child(2) .selector-btn.select')?.textContent.trim() || '-';
-          alert(`🛒 Added to cart!\nSize: ${size}\nFlavor: ${flavor}\nQty: ${qty}`);
-        });
-      }
-  
-      if (buyNow) {
-        buyNow.addEventListener('click', () => {
-          alert(`💳 Proceeding to checkout (${qty} item${qty > 1 ? 's' : ''})`);
-        });
-      }
     });
-  </script>
+
+    flavorButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('disable')) return;
+        flavorButtons.forEach(b => b.classList.remove('select'));
+        btn.classList.add('select');
+        selectedFlavor = btn.textContent.trim();
+      });
+    });
+
+    // === 2. ปุ่ม Add to Cart ===
+    const addToCart = modal.querySelector('.qcart-btn.add');
+    if (addToCart) {
+      addToCart.addEventListener('click', async () => {
+        const token = localStorage.getItem('token');
+        if (!token) {
+          alert("กรุณาเข้าสู่ระบบก่อน");
+          window.location.href = "index.html";
+          return;
+        }
+
+        const qty = parseInt(qtyText.textContent) || 1;
+        try {
+          // ดึง product list เพื่อหา variant id
+          const resProducts = await fetch(`${API_BASE}/products`);
+          const data = await resProducts.json();
+          if (!data.success) throw new Error('โหลดข้อมูลสินค้าไม่สำเร็จ');
+
+          // รวม variant ทั้งหมด
+          const variants = [];
+          data.data.forEach(p => {
+            p.product_flavours.forEach(f => {
+              f.product_variants.forEach(v => {
+                variants.push({
+                  id: v.product_variant_id,
+                  size: v.size,
+                  flavor: f.flavour_name
+                });
+              });
+            });
+          });
+
+          // หา variant ที่ตรงกับ size / flavor
+          const match = variants.find(
+            v =>
+              v.size.toLowerCase() === selectedSize?.toLowerCase() &&
+              v.flavor.toLowerCase() === selectedFlavor?.toLowerCase()
+          );
+
+          if (!match) {
+            alert("❌ ไม่พบสินค้าที่ตรงกับขนาด/รสชาติที่เลือก");
+            return;
+          }
+
+          // ยิง API เพิ่ม cart
+          const res = await fetch(`${API_BASE}/cart`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              product_variant_id: match.id,
+              quantity: qty,
+            }),
+          });
+
+          const result = await res.json();
+          if (!result.success) throw new Error(result.error || 'เพิ่มลงตะกร้าไม่สำเร็จ');
+            await modal.dismiss();
+
+            // แสดง toast สวย ๆ แจ้งว่าบันทึกสำเร็จ
+            const toast = document.createElement('ion-toast');
+            toast.message = '✅ เพิ่มลงตะกร้าเรียบร้อยแล้ว';
+            toast.duration = 1500;
+            toast.position = 'bottom';
+            toast.color = 'success';
+            document.body.appendChild(toast);
+            await toast.present();
+
+        } catch (err) {
+          console.error(err);
+          alert("⚠️ เกิดข้อผิดพลาด: " + err.message);
+        }
+      });
+    }
+
+    // === 3. ปุ่ม Buy Now ===
+    const buyNow = modal.querySelector('.qcart-btn.buy');
+    if (buyNow) {
+      buyNow.addEventListener('click', () => {
+        alert(`💳 Buy now (${qty} ชิ้น): ${selectedSize || '-'} / ${selectedFlavor || '-'}`);
+      });
+    }
+  });
+
+  // === ปุ่มย้อนกลับ ===
+  const backBtn = document.querySelector('.back-btn');
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      localStorage.removeItem('token');
+      window.location.href = 'index.html';
+    });
+  }
+
+  // === ปุ่มไปหน้า Cart ===
+  const cartBtn = document.querySelector('.icon-btn ion-button:first-child');
+  if (cartBtn) {
+    cartBtn.addEventListener('click', () => {
+      window.location.href = 'cart-detail-ion.html';
+    });
+  }
+
+  // === ปุ่มข้อความ ===
+  const messageBtn = document.querySelector('.icon-btn ion-button:last-child');
+  if (messageBtn) {
+    messageBtn.addEventListener('click', async () => {
+      const toast = document.createElement('ion-toast');
+      toast.message = 'ข้อความ.';
+      toast.duration = 2000;
+      toast.position = 'top';
+      toast.color = 'primary';
+      document.body.appendChild(toast);
+      await toast.present();
+    });
+  }
+</script>
+
 
 
 </body>

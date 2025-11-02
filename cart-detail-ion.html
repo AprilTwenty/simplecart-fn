@@ -28,6 +28,7 @@
     }
     .cart-info {
       padding: 0 10px;
+      flex: 1;
     }
     .cart-total {
       font: 600 18px/26px "Prompt";
@@ -41,6 +42,18 @@
       font-size: 16px;
       color: #999;
     }
+    .delete-btn {
+      background: #ff4d4f;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .delete-btn:hover {
+      background: #e04242;
+    }
   </style>
 </head>
 
@@ -48,6 +61,11 @@
   <ion-app>
     <ion-header>
       <ion-toolbar color="light">
+        <!-- ✅ ปุ่มย้อนกลับ -->
+        <ion-buttons slot="start">
+          <ion-button id="back-btn" fill="clear">
+            <ion-icon name="arrow-back-outline"></ion-icon>Back</ion-button>
+          </ion-buttons>
         <ion-title>🛒 My Cart</ion-title>
       </ion-toolbar>
     </ion-header>
@@ -60,8 +78,8 @@
   </ion-app>
 
   <script>
-    const API_BASE = 'http://localhost:4000/api/cart'; // 👈 ปรับให้ตรงกับ server ของคุณ
-    const TOKEN = localStorage.getItem('token');  // สมมุติว่าคุณเก็บ JWT ตอน login ไว้
+    const API_BASE = "https://simplecart-beige.vercel.app/api";
+    const TOKEN = localStorage.getItem('token');
 
     async function loadCart() {
       const container = document.getElementById('cart-container');
@@ -104,6 +122,7 @@
                   <small>Qty: ${qty}</small><br>
                   <b style="color:#f55e00;">฿${subtotal.toFixed(2)}</b>
                 </div>
+                <button class="delete-btn" data-id="${item.cart_id}">🗑️ ลบ</button>
               </div>
             </ion-card-content>
           `;
@@ -112,6 +131,43 @@
 
         totalEl.textContent = `Total: ฿${total.toFixed(2)}`;
 
+        // ✅ เพิ่ม event ปุ่มลบ
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+          btn.addEventListener('click', async (e) => {
+            const id = e.target.dataset.id;
+            if (!id) return;
+
+            const confirmDelete = confirm('ต้องการลบสินค้านี้ออกจากตะกร้าหรือไม่?');
+            if (!confirmDelete) return;
+
+            try {
+              const res = await fetch(`${API_BASE}/cart/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${TOKEN}` }
+              });
+              const result = await res.json();
+
+              if (result.success) {
+                // toast แจ้งเตือน
+                const toast = document.createElement('ion-toast');
+                toast.message = '🗑️ ลบสินค้าสำเร็จ';
+                toast.duration = 1000;
+                toast.position = 'bottom';
+                toast.color = 'success';
+                document.body.appendChild(toast);
+                await toast.present();
+
+                loadCart(); // โหลดใหม่
+              } else {
+                alert('ลบไม่สำเร็จ');
+              }
+            } catch (err) {
+              console.error(err);
+              alert('เกิดข้อผิดพลาดขณะลบสินค้า');
+            }
+          });
+        });
+
       } catch (err) {
         console.error(err);
         container.innerHTML = '<div class="empty">Failed to load cart 😢</div>';
@@ -119,6 +175,12 @@
     }
 
     loadCart();
+    // ✅ ปุ่มย้อนกลับ (แทน ion-back-button)
+      document.getElementById("back-btn")?.addEventListener("click", () => {
+        window.location.href = "product-detail-ion.html";
+      });
+
   </script>
+  
 </body>
 </html>
