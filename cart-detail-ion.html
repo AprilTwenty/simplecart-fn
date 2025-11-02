@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+        content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cart Detail</title>
+
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@ionic/core/dist/ionic/ionic.esm.js"></script>
+  <script nomodule src="https://cdn.jsdelivr.net/npm/@ionic/core/dist/ionic/ionic.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@ionic/core/css/ionic.bundle.css" />
+  <style>
+    ion-card {
+      margin: 10px;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .cart-header {
+      font: 600 20px/28px "Prompt";
+      margin: 10px;
+      text-align: center;
+    }
+    .cart-item-img {
+      width: 100px;
+      height: 100px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    .cart-info {
+      padding: 0 10px;
+    }
+    .cart-total {
+      font: 600 18px/26px "Prompt";
+      color: #0058ff;
+      text-align: right;
+      margin: 20px 16px;
+    }
+    .empty {
+      text-align: center;
+      margin-top: 60px;
+      font-size: 16px;
+      color: #999;
+    }
+  </style>
+</head>
+
+<body>
+  <ion-app>
+    <ion-header>
+      <ion-toolbar color="light">
+        <ion-title>🛒 My Cart</ion-title>
+      </ion-toolbar>
+    </ion-header>
+
+    <ion-content class="ion-padding">
+      <div class="cart-header">Cart Summary</div>
+      <div id="cart-container"></div>
+      <div class="cart-total" id="cart-total">Total: ฿0.00</div>
+    </ion-content>
+  </ion-app>
+
+  <script>
+    const API_BASE = 'http://localhost:4000/api/cart'; // 👈 ปรับให้ตรงกับ server ของคุณ
+    const TOKEN = localStorage.getItem('token');  // สมมุติว่าคุณเก็บ JWT ตอน login ไว้
+
+    async function loadCart() {
+      const container = document.getElementById('cart-container');
+      const totalEl = document.getElementById('cart-total');
+
+      container.innerHTML = '<ion-spinner name="crescent"></ion-spinner>';
+
+      try {
+        const res = await fetch(`${API_BASE}/cart`, {
+          headers: { 'Authorization': `Bearer ${TOKEN}` }
+        });
+        const data = await res.json();
+
+        if (!data.success || !data.data || data.data.length === 0) {
+          container.innerHTML = '<div class="empty">Your cart is empty 💤</div>';
+          totalEl.textContent = 'Total: ฿0.00';
+          return;
+        }
+
+        let total = 0;
+        container.innerHTML = '';
+
+        data.data.forEach(item => {
+          const p = item.product_variant.product_flavour.product;
+          const flavour = item.product_variant.product_flavour.flavour_name;
+          const variant = item.product_variant.size;
+          const price = parseFloat(item.product_variant.price);
+          const qty = item.quantity;
+          const subtotal = price * qty;
+          total += subtotal;
+
+          const card = document.createElement('ion-card');
+          card.innerHTML = `
+            <ion-card-content>
+              <div style="display:flex;align-items:center;">
+                <img src="assets/img/product-mock3.png" class="cart-item-img" />
+                <div class="cart-info">
+                  <b>${p.title}</b><br>
+                  <small>${flavour} • ${variant}</small><br>
+                  <small>Qty: ${qty}</small><br>
+                  <b style="color:#f55e00;">฿${subtotal.toFixed(2)}</b>
+                </div>
+              </div>
+            </ion-card-content>
+          `;
+          container.appendChild(card);
+        });
+
+        totalEl.textContent = `Total: ฿${total.toFixed(2)}`;
+
+      } catch (err) {
+        console.error(err);
+        container.innerHTML = '<div class="empty">Failed to load cart 😢</div>';
+      }
+    }
+
+    loadCart();
+  </script>
+</body>
+</html>
